@@ -1,5 +1,12 @@
 import type { Plugin } from 'obsidian';
+import { PluginDataPersistence } from './persistence';
+import type { SideCommentsSettings } from './settings';
 import type { CommentsStore, SideComment } from './types';
+
+export interface CommentMove {
+	oldPath: string;
+	newPath: string;
+}
 
 /**
  * Обёртка над loadData/saveData для управления комментариями.
@@ -7,10 +14,12 @@ import type { CommentsStore, SideComment } from './types';
  */
 export class CommentStore {
 	private plugin: Plugin;
+	private persistence: PluginDataPersistence;
 	private cache: CommentsStore = {};
 
 	constructor(plugin: Plugin) {
 		this.plugin = plugin;
+		this.persistence = new PluginDataPersistence(plugin);
 	}
 
 	/** Загрузить все комментарии из data.json. */
@@ -23,12 +32,60 @@ export class CommentStore {
 
 	/** Сохранить все комментарии в data.json. */
 	async save(): Promise<void> {
-		await this.plugin.saveData({ comments: this.cache });
+		await this.persistence.saveComments(this.cache);
+	}
+
+	/** Сохранить настройки через ту же очередь, что и комментарии. */
+	async saveSettings(settings: SideCommentsSettings): Promise<void> {
+		await this.persistence.saveSettings(settings);
 	}
 
 	/** Получить все комментарии для указанного файла. */
 	getComments(filePath: string): SideComment[] {
 		return this.cache[filePath] ?? [];
+	}
+
+	/** Получить пути файлов, для которых есть комментарии. */
+	getCommentPaths(): string[] {
+		return Object.keys(this.cache);
+	}
+
+	/** Перенести комментарии на новый путь файла. */
+	async moveComments(oldPath: string, newPath: string): Promise<void> {
+		await this.moveCommentsBatch([{ oldPath, newPath }]);
+	}
+
+	/**
+	 * Перенести несколько путей одной операцией и одним сохранением.
+	 * При коллизии записи назначения сохраняют приоритет по ID, а уникальные
+	 * переносимые записи добавляются после них в исходном порядке.
+	 */
+	async moveCommentsBatch(moves: readonly CommentMove[]): Promise<void> {
+		let changed = false;
+
+		// Не делаем await до конца: весь batch сначала применяется к cache.
+		for (const { oldPath, newPath } of moves) {
+			if (oldPath === newPath) continue;
+
+			const sourceComments = this.cache[oldPath];
+			if (!sourceComments) continue;
+
+			const destinationComments = this.cache[newPath] ?? [];
+			const mergedComments = new Map<string, SideComment>();
+			for (const comment of [...destinationComments, ...sourceComments]) {
+				if (!mergedComments.has(comment.id)) {
+					mergedComments.set(comment.id, { ...comment, file: newPath });
+				}
+			}
+
+			this.cache[newPath] = Array.from(mergedComments.values());
+			delete this.cache[oldPath];
+			changed = true;
+		}
+
+		if (changed) {
+			await this.save();
+		}
 	}
 
 	/** Добавить новый комментарий. */

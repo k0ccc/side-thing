@@ -1,4 +1,13 @@
-import { Editor, MarkdownView, Notice, Plugin, WorkspaceLeaf } from 'obsidian';
+import {
+	Editor,
+	MarkdownView,
+	Notice,
+	Plugin,
+	TAbstractFile,
+	TFile,
+	TFolder,
+	WorkspaceLeaf,
+} from 'obsidian';
 import { EditorView } from '@codemirror/view';
 import {
 	DEFAULT_SETTINGS,
@@ -6,6 +15,7 @@ import {
 	SideCommentsSettingTab,
 } from './settings';
 import { CommentStore } from './store';
+import type { CommentMove } from './store';
 import { SideComment } from './types';
 import {
 	createCommentHighlightExtension,
@@ -74,6 +84,13 @@ export default class SideCommentsPlugin extends Plugin {
 			}),
 		);
 
+		// Перенос комментариев при переименовании или перемещении файлов и папок
+		this.registerEvent(
+			this.app.vault.on('rename', (file, oldPath) => {
+				this.handleVaultRename(file, oldPath);
+			}),
+		);
+
 		// Обработка кликов по маркерам комментариев в редакторе
 		const clickHandler = (e: Event) => {
 			const detail = (e as CustomEvent).detail as { commentId: string };
@@ -106,11 +123,7 @@ export default class SideCommentsPlugin extends Plugin {
 	}
 
 	async saveSettings() {
-		const data = (await this.loadData()) as { comments?: unknown } | null;
-		await this.saveData({
-			comments: data?.comments,
-			...this.settings,
-		});
+		await this.store.saveSettings(this.settings);
 	}
 
 	/**
@@ -189,6 +202,43 @@ export default class SideCommentsPlugin extends Plugin {
 				view.renderList();
 			}
 		}
+	}
+
+	/** Перенести комментарии вслед за переименованным файлом или папкой. */
+	private handleVaultRename(file: TAbstractFile, oldPath: string): void {
+		const moves: CommentMove[] = [];
+
+		if (file instanceof TFile) {
+			moves.push({ oldPath, newPath: file.path });
+		} else if (file instanceof TFolder) {
+			const newPath = file.path;
+			if (
+				!oldPath ||
+				!newPath ||
+				oldPath === '/' ||
+				newPath === '/' ||
+				oldPath === newPath
+			) {
+				return;
+			}
+
+			const oldPrefix = `${oldPath}/`;
+			for (const path of this.store.getCommentPaths()) {
+				if (!path.startsWith(oldPrefix)) continue;
+				const movedPath = `${newPath}${path.slice(oldPath.length)}`;
+				moves.push({ oldPath: path, newPath: movedPath });
+			}
+		}
+
+		if (moves.length === 0) return;
+
+		// Batch обновляет весь cache синхронно и выполняет одно сохранение.
+		const save = this.store.moveCommentsBatch(moves);
+		this.refreshEditorExtensions();
+		void save.catch((error: unknown) => {
+			console.error('Side Thing: failed to save comments after rename', error);
+			new Notice(getAppStrings().noticeRenameSaveFailed);
+		});
 	}
 
 	/**

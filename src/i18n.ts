@@ -42,6 +42,7 @@ export interface Strings {
 	noticeNoFile: string;
 	noticeOverlap: string;
 	noticeNotFound: string;
+	noticeRenameSaveFailed: string;
 
 	// Контекстное меню
 	menuAddComment: string;
@@ -79,6 +80,7 @@ const en: Strings = {
 	noticeNoFile: 'No active file',
 	noticeOverlap: 'This selection overlaps with an existing comment. Edit it instead.',
 	noticeNotFound: 'Comment location not found',
+	noticeRenameSaveFailed: 'Could not save comments after rename',
 
 	menuAddComment: 'Add side comment',
 };
@@ -115,6 +117,7 @@ const ru: Strings = {
 	noticeNoFile: 'Нет активного файла',
 	noticeOverlap: 'Это выделение пересекается с существующим комментарием. Отредактируйте его.',
 	noticeNotFound: 'Местоположение комментария не найдено',
+	noticeRenameSaveFailed: 'Не удалось сохранить комментарии после переименования',
 
 	menuAddComment: 'Добавить комментарий',
 };
