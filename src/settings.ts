@@ -1,4 +1,5 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
+import type { SettingDefinitionItem } from 'obsidian';
 import SideCommentsPlugin from './main';
 import { getAppStrings } from './i18n';
 
@@ -28,12 +29,61 @@ export class SideCommentsSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const t = getAppStrings();
+		return [
+			{
+				name: t.settingsHighlightColor,
+				desc: t.settingsHighlightColorDesc,
+				render: (setting) => this.renderHighlightColor(setting),
+			},
+			{
+				name: t.settingsShowMarker,
+				desc: t.settingsShowMarkerDesc,
+				render: (setting) => this.renderShowMarker(setting),
+			},
+			{
+				name: t.settingsSelectOnNavigate,
+				desc: t.settingsSelectOnNavigateDesc,
+				render: (setting) => this.renderSelectOnNavigate(setting),
+			},
+			{
+				name: t.settingsOpenSidebar,
+				desc: t.settingsOpenSidebarDesc,
+				render: (setting) => this.renderOpenSidebar(setting),
+			},
+		];
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		const t = getAppStrings();
 
 		containerEl.empty();
 
+		this.renderHighlightColor(
+			new Setting(containerEl)
+				.setName(t.settingsHighlightColor)
+				.setDesc(t.settingsHighlightColorDesc),
+		);
+		this.renderShowMarker(
+			new Setting(containerEl)
+				.setName(t.settingsShowMarker)
+				.setDesc(t.settingsShowMarkerDesc),
+		);
+		this.renderSelectOnNavigate(
+			new Setting(containerEl)
+				.setName(t.settingsSelectOnNavigate)
+				.setDesc(t.settingsSelectOnNavigateDesc),
+		);
+		this.renderOpenSidebar(
+			new Setting(containerEl)
+				.setName(t.settingsOpenSidebar)
+				.setDesc(t.settingsOpenSidebarDesc),
+		);
+	}
+
+	private renderHighlightColor(colorSetting: Setting): void {
 		// Парсим текущий цвет на hex и alpha
 		const currentColor = this.plugin.settings.highlightColor;
 		const rgbaMatch = currentColor.match(
@@ -46,10 +96,6 @@ export class SideCommentsSettingTab extends PluginSettingTab {
 		const hexColor = `#${r.toString(16).padStart(2, '0')}${g
 			.toString(16)
 			.padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-
-		const colorSetting = new Setting(containerEl)
-			.setName(t.settingsHighlightColor)
-			.setDesc(t.settingsHighlightColorDesc);
 
 		// Color picker (hex)
 		colorSetting.addColorPicker((picker) =>
@@ -75,7 +121,7 @@ export class SideCommentsSettingTab extends PluginSettingTab {
 		colorSetting.addText((text) => {
 			textInput = text.inputEl;
 			text
-				.setPlaceholder('rgba(255, 213, 79, 0.3)')
+				.setPlaceholder(DEFAULT_SETTINGS.highlightColor)
 				.setValue(this.plugin.settings.highlightColor)
 				.onChange(async (value) => {
 					this.plugin.settings.highlightColor = value;
@@ -108,42 +154,39 @@ export class SideCommentsSettingTab extends PluginSettingTab {
 				if (textInput) textInput.value = this.plugin.settings.highlightColor;
 			});
 		});
+	}
 
-		new Setting(containerEl)
-			.setName(t.settingsShowMarker)
-			.setDesc(t.settingsShowMarkerDesc)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.showMarker)
-					.onChange(async (value) => {
-						this.plugin.settings.showMarker = value;
-						await this.plugin.saveSettings();
-						this.plugin.refreshEditorExtensions();
-					}),
-			);
+	private renderShowMarker(setting: Setting): void {
+		setting.addToggle((toggle) =>
+			toggle
+				.setValue(this.plugin.settings.showMarker)
+				.onChange(async (value) => {
+					this.plugin.settings.showMarker = value;
+					await this.plugin.saveSettings();
+					this.plugin.refreshEditorExtensions();
+				}),
+		);
+	}
 
-		new Setting(containerEl)
-			.setName(t.settingsSelectOnNavigate)
-			.setDesc(t.settingsSelectOnNavigateDesc)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.selectOnNavigate)
-					.onChange(async (value) => {
-						this.plugin.settings.selectOnNavigate = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+	private renderSelectOnNavigate(setting: Setting): void {
+		setting.addToggle((toggle) =>
+			toggle
+				.setValue(this.plugin.settings.selectOnNavigate)
+				.onChange(async (value) => {
+					this.plugin.settings.selectOnNavigate = value;
+					await this.plugin.saveSettings();
+				}),
+		);
+	}
 
-		new Setting(containerEl)
-			.setName(t.settingsOpenSidebar)
-			.setDesc(t.settingsOpenSidebarDesc)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(this.plugin.settings.sidebarDefaultOpen)
-					.onChange(async (value) => {
-						this.plugin.settings.sidebarDefaultOpen = value;
-						await this.plugin.saveSettings();
-					}),
-			);
+	private renderOpenSidebar(setting: Setting): void {
+		setting.addToggle((toggle) =>
+			toggle
+				.setValue(this.plugin.settings.sidebarDefaultOpen)
+				.onChange(async (value) => {
+					this.plugin.settings.sidebarDefaultOpen = value;
+					await this.plugin.saveSettings();
+				}),
+		);
 	}
 }

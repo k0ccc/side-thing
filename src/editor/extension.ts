@@ -36,28 +36,23 @@ class CommentMarkerWidget extends WidgetType {
 			cls: 'side-comment-marker',
 			attr: { 'data-comment-id': this.commentId },
 		});
-		const svg = document.createElementNS(
-			'http://www.w3.org/2000/svg',
-			'svg',
-		);
-		svg.setAttribute('width', '16');
-		svg.setAttribute('height', '16');
-		svg.setAttribute('viewBox', '0 0 24 24');
-		svg.setAttribute('fill', 'none');
-		svg.setAttribute('stroke', 'currentColor');
-		svg.setAttribute('stroke-width', '2');
-		svg.setAttribute('stroke-linecap', 'round');
-		svg.setAttribute('stroke-linejoin', 'round');
-		const path = document.createElementNS(
-			'http://www.w3.org/2000/svg',
-			'path',
-		);
-		path.setAttribute(
-			'd',
-			'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-		);
-		svg.appendChild(path);
-		span.appendChild(svg);
+		const svg = span.createSvg('svg', {
+			attr: {
+				width: '16',
+				height: '16',
+				viewBox: '0 0 24 24',
+				fill: 'none',
+				stroke: 'currentColor',
+				'stroke-width': '2',
+				'stroke-linecap': 'round',
+				'stroke-linejoin': 'round',
+			},
+		});
+		svg.createSvg('path', {
+			attr: {
+				d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+			},
+		});
 		return span;
 	}
 
